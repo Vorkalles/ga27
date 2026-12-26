@@ -1,0 +1,20 @@
+{
+  "name": "Новогодний переполох",
+  "short_name": "Переполох",
+  "description": "Уютная мобильная оффлайн Brain Puzzle игра. Спаси праздник за 5 минут до курантов!",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1530",
+  "theme_color": "#0b1530",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

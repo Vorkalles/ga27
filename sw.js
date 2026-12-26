@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ny-perepoloh-v4';
+const CACHE_NAME = 'ny-perepoloh-v13';
 
 const PRECACHE_URLS = [
   './',
@@ -18,6 +18,19 @@ const PRECACHE_URLS = [
   './js/levels/level5.js',
   './js/levels/level6.js',
   './js/levels/level7.js',
+  './js/levels/level8.js',
+  './js/levels/level9.js',
+  './js/levels/level10.js',
+  './js/levels/level11.js',
+  './js/levels/level12.js',
+  './js/levels/level13.js',
+  './js/levels/level14.js',
+  './js/levels/level15.js',
+  './js/levels/level16.js',
+  './js/levels/level17.js',
+  './js/levels/level18.js',
+  './js/levels/level19.js',
+  './js/levels/level20.js',
 ];
 
 self.addEventListener('install', (event) => {

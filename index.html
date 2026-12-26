@@ -63,7 +63,7 @@
           </svg>
         </div>
 
-        <span class="start-badge">Brain Puzzle • 7 уровней</span>
+        <span class="start-badge">Brain Puzzle • 20 уровней</span>
         <h1 class="start-title">Новогодний переполох</h1>
         <p class="start-subtitle">Спаси праздник за 5 минут до курантов</p>
 
@@ -78,10 +78,11 @@
     <section class="screen screen--game" id="screen-game" aria-label="Игровой экран">
       <header class="hud">
         <div class="hud-left">
-          <span class="hud-level" id="hud-level">1 / 7</span>
+          <span class="hud-level" id="hud-level">1 / 20</span>
           <span class="hud-title" id="hud-title">Окно в Новом Уренгое</span>
         </div>
         <div class="hud-actions">
+          <button type="button" class="hud-btn" id="btn-map" aria-label="Карта уровней" title="Карта уровней">☰</button>
           <button type="button" class="hud-btn" id="btn-sound" aria-label="Звук" title="Звук">🔊</button>
           <button type="button" class="hud-btn" id="btn-hint" aria-label="Подсказка" title="Подсказка">💡</button>
           <button type="button" class="hud-btn" id="btn-restart" aria-label="Перезапустить уровень" title="Перезапустить уровень">↻</button>
@@ -113,6 +114,18 @@
       <h3 class="modal-title" id="win-title">Уровень пройден!</h3>
       <p class="modal-text" id="win-text"></p>
       <button type="button" class="btn btn--primary btn--lg" id="btn-next-level">Дальше</button>
+    </div>
+  </div>
+
+  <!-- LEVEL MAP MODAL (4x5) -->
+  <div class="modal-overlay" id="modal-map" role="dialog" aria-modal="true" aria-labelledby="map-title" aria-hidden="true">
+    <div class="modal-card modal-card--map">
+      <div class="map-modal-header">
+        <h3 class="modal-title" id="map-title">Карта уровней</h3>
+        <button type="button" class="map-close-btn" id="btn-map-close" aria-label="Закрыть карту">✕</button>
+      </div>
+      <p class="map-subtitle">Пройди все 20 испытаний до боя курантов</p>
+      <div class="level-map-grid" id="level-map-grid"></div>
     </div>
   </div>
 

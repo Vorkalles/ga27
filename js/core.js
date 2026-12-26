@@ -7,11 +7,49 @@ import level4 from './levels/level4.js';
 import level5 from './levels/level5.js';
 import level6 from './levels/level6.js';
 import level7 from './levels/level7.js';
+import level8 from './levels/level8.js';
+import level9 from './levels/level9.js';
+import level10 from './levels/level10.js';
+import level11 from './levels/level11.js';
+import level12 from './levels/level12.js';
+import level13 from './levels/level13.js';
+import level14 from './levels/level14.js';
+import level15 from './levels/level15.js';
+import level16 from './levels/level16.js';
+import level17 from './levels/level17.js';
+import level18 from './levels/level18.js';
+import level19 from './levels/level19.js';
+import level20 from './levels/level20.js';
 import finale from './finale.js';
 
-const STORAGE_KEY = 'ny_perepoloh_progress_v1';
-const LEVELS = [level1, level2, level3, level4, level5, level6, level7];
-const TOTAL_PLANNED_LEVELS = LEVELS.length;
+const STORAGE_KEY = 'ny_perepoloh_progress_v2';
+const TOTAL_PLANNED_LEVELS = 20;
+
+const REGISTERED_LEVELS = [
+  level1,
+  level2,
+  level3,
+  level4,
+  level5,
+  level6,
+  level7,
+  level8,
+  level9,
+  level10,
+  level11,
+  level12,
+  level13,
+  level14,
+  level15,
+  level16,
+  level17,
+  level18,
+  level19,
+  level20,
+];
+
+const LEVELS_BY_ID = new Map(REGISTERED_LEVELS.map((lvl) => [lvl.id, lvl]));
+const AVAILABLE_IDS = REGISTERED_LEVELS.map((lvl) => lvl.id);
 
 // ==========================================
 // Safe Telegram WebApp Wrapper
@@ -85,7 +123,6 @@ function clearFloatingBubbles() {
 function showBubble(x, y, text) {
   if (!text) return;
   const layer = ensureBubbleLayer();
-  // Keep max 2 bubbles on screen so rapid taps stay crisp
   while (layer.children.length >= 2) {
     layer.firstElementChild.remove();
   }
@@ -127,22 +164,36 @@ function initPWA() {
 }
 
 // ==========================================
-// LocalStorage State
+// LocalStorage State (Level ID-based)
 // ==========================================
 const defaultState = () => ({
-  currentLevelIndex: 0,
+  currentLevelId: AVAILABLE_IDS[0],
   completedLevels: [],
+  finishedFinale: false,
   selectedCoupon: null,
 });
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ny_perepoloh_progress_v1');
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
+
+    const completed = Array.isArray(parsed.completedLevels)
+      ? parsed.completedLevels.filter((id) => LEVELS_BY_ID.has(id))
+      : [];
+
+    let currentLevelId = AVAILABLE_IDS[0];
+    if (Number.isInteger(parsed.currentLevelId) && LEVELS_BY_ID.has(parsed.currentLevelId)) {
+      currentLevelId = parsed.currentLevelId;
+    } else if (Number.isInteger(parsed.currentLevelIndex)) {
+      currentLevelId = AVAILABLE_IDS[Math.max(0, Math.min(parsed.currentLevelIndex, AVAILABLE_IDS.length - 1))];
+    }
+
     return {
-      currentLevelIndex: Number.isInteger(parsed.currentLevelIndex) ? parsed.currentLevelIndex : 0,
-      completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      currentLevelId,
+      completedLevels: completed,
+      finishedFinale: Boolean(parsed.finishedFinale),
       selectedCoupon: typeof parsed.selectedCoupon === 'string' ? parsed.selectedCoupon : null,
     };
   } catch {
@@ -200,6 +251,7 @@ const dom = {
   btnResetStart: document.getElementById('btn-reset-start'),
   hudLevel: document.getElementById('hud-level'),
   hudTitle: document.getElementById('hud-title'),
+  btnMap: document.getElementById('btn-map'),
   btnSound: document.getElementById('btn-sound'),
   btnHint: document.getElementById('btn-hint'),
   btnRestart: document.getElementById('btn-restart'),
@@ -211,7 +263,23 @@ const dom = {
   modalWin: document.getElementById('modal-win'),
   winText: document.getElementById('win-text'),
   btnNextLevel: document.getElementById('btn-next-level'),
+  modalMap: document.getElementById('modal-map'),
+  btnMapClose: document.getElementById('btn-map-close'),
+  levelMapGrid: document.getElementById('level-map-grid'),
 };
+
+function getFrontierLevelId() {
+  for (const id of AVAILABLE_IDS) {
+    if (!state.completedLevels.includes(id)) return id;
+  }
+  return AVAILABLE_IDS[AVAILABLE_IDS.length - 1];
+}
+
+function getNextLevelId(currentId) {
+  const idx = AVAILABLE_IDS.indexOf(currentId);
+  if (idx === -1 || idx + 1 >= AVAILABLE_IDS.length) return null;
+  return AVAILABLE_IDS[idx + 1];
+}
 
 function updateSoundButton() {
   if (!dom.btnSound) return;
@@ -227,7 +295,7 @@ function showScreen(screenEl) {
 }
 
 function updateStartScreen() {
-  const hasProgress = state.currentLevelIndex > 0 || state.completedLevels.length > 0;
+  const hasProgress = state.completedLevels.length > 0 || state.currentLevelId > 1 || state.finishedFinale;
   dom.btnStart.textContent = hasProgress ? 'Продолжить' : 'Начать';
   dom.btnResetStart.classList.toggle('is-hidden', !hasProgress);
 }
@@ -258,6 +326,60 @@ function showWinModal(text) {
   dom.modalWin.setAttribute('aria-hidden', 'false');
 }
 
+function hideMapModal() {
+  dom.modalMap.classList.remove('is-open');
+  dom.modalMap.setAttribute('aria-hidden', 'true');
+}
+
+function renderLevelMap() {
+  const frontierId = getFrontierLevelId();
+  const activeId = activeLevel ? activeLevel.id : state.currentLevelId;
+
+  let html = '';
+  for (let num = 1; num <= TOTAL_PLANNED_LEVELS; num += 1) {
+    const exists = LEVELS_BY_ID.has(num);
+    const isCompleted = state.completedLevels.includes(num);
+    const isCurrent = num === activeId;
+    const isUnlocked = exists && (isCompleted || num === frontierId || isCurrent);
+
+    let statusClass = 'is-locked';
+    let badge = '🔒';
+    if (isCurrent) {
+      statusClass = isCompleted ? 'is-current is-completed' : 'is-current';
+      badge = isCompleted ? '✓' : '★';
+    } else if (isCompleted) {
+      statusClass = 'is-completed';
+      badge = '✓';
+    } else if (isUnlocked) {
+      statusClass = 'is-unlocked';
+      badge = '▶';
+    }
+
+    const title = exists ? LEVELS_BY_ID.get(num).title : 'Скоро';
+    html += `
+      <button
+        type="button"
+        class="map-tile ${statusClass}"
+        data-level-id="${num}"
+        ${isUnlocked ? '' : 'disabled'}
+        title="${title}"
+        aria-label="Уровень ${num}: ${title}"
+      >
+        <span class="map-tile__num">${num}</span>
+        <span class="map-tile__badge" aria-hidden="true">${badge}</span>
+      </button>
+    `;
+  }
+  dom.levelMapGrid.innerHTML = html;
+}
+
+function openMapModal() {
+  hideHint();
+  renderLevelMap();
+  dom.modalMap.classList.add('is-open');
+  dom.modalMap.setAttribute('aria-hidden', 'false');
+}
+
 function unmountActiveLevel() {
   if (activeLevel && typeof activeLevel.unmount === 'function') {
     try {
@@ -286,8 +408,12 @@ function unmountFinale() {
 function openFinale() {
   hideHint();
   hideWinModal();
+  hideMapModal();
   unmountActiveLevel();
   unmountFinale();
+
+  state.finishedFinale = true;
+  saveState(state);
 
   showScreen(dom.screenFinale);
   finaleMounted = true;
@@ -295,6 +421,7 @@ function openFinale() {
     haptic,
     sfx,
     particles,
+    openMap: openMapModal,
     getSelectedCoupon: () => state.selectedCoupon,
     saveCoupon(couponId) {
       state.selectedCoupon = couponId;
@@ -305,28 +432,29 @@ function openFinale() {
       haptic.impact('light');
       unmountFinale();
       resetAllProgress(false);
-      startLevel(0);
+      startLevel(1);
     },
   });
 }
 
-function startLevel(index) {
+function startLevel(levelId) {
   hideHint();
   hideWinModal();
+  hideMapModal();
   unmountActiveLevel();
   unmountFinale();
 
-  if (index >= LEVELS.length) {
+  if (levelId === null || levelId === undefined) {
     openFinale();
     return;
   }
 
-  const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
-  const level = LEVELS[safeIndex];
+  const level = LEVELS_BY_ID.get(levelId) || LEVELS_BY_ID.get(AVAILABLE_IDS[0]);
   activeLevel = level;
   levelCompletedLock = false;
 
-  state.currentLevelIndex = safeIndex;
+  state.currentLevelId = level.id;
+  state.finishedFinale = false;
   saveState(state);
 
   dom.hudLevel.textContent = `${level.id} / ${TOTAL_PLANNED_LEVELS}`;
@@ -356,11 +484,17 @@ function startLevel(index) {
       if (!state.completedLevels.includes(level.id)) {
         state.completedLevels.push(level.id);
       }
-      state.currentLevelIndex = safeIndex + 1;
+
+      const nextId = getNextLevelId(level.id);
+      if (nextId !== null) {
+        state.currentLevelId = nextId;
+      } else {
+        state.finishedFinale = true;
+      }
       saveState(state);
 
       if (options.skipModal || !level.winText) {
-        startLevel(state.currentLevelIndex);
+        startLevel(nextId);
       } else {
         showWinModal(level.winText);
       }
@@ -371,8 +505,9 @@ function startLevel(index) {
 }
 
 function resetAllProgress(keepCoupon = false) {
-  state.currentLevelIndex = 0;
+  state.currentLevelId = AVAILABLE_IDS[0];
   state.completedLevels = [];
+  state.finishedFinale = false;
   if (!keepCoupon) {
     state.selectedCoupon = null;
   }
@@ -381,7 +516,6 @@ function resetAllProgress(keepCoupon = false) {
 }
 
 function bindEvents() {
-  // Unlock Web Audio on first user interaction
   const unlockOnce = () => {
     sfx.unlock();
     window.removeEventListener('pointerdown', unlockOnce);
@@ -393,10 +527,10 @@ function bindEvents() {
   dom.btnStart.addEventListener('click', () => {
     sfx.tap();
     haptic.impact('light');
-    if (state.currentLevelIndex >= LEVELS.length) {
+    if (state.finishedFinale) {
       openFinale();
     } else {
-      startLevel(state.currentLevelIndex);
+      startLevel(state.currentLevelId);
     }
   });
 
@@ -404,7 +538,35 @@ function bindEvents() {
     sfx.tap();
     haptic.impact('light');
     resetAllProgress(false);
-    startLevel(0);
+    startLevel(1);
+  });
+
+  dom.btnMap.addEventListener('click', () => {
+    sfx.tap();
+    haptic.impact('light');
+    openMapModal();
+  });
+
+  dom.btnMapClose.addEventListener('click', () => {
+    sfx.tap();
+    haptic.impact('light');
+    hideMapModal();
+  });
+
+  dom.modalMap.addEventListener('click', (e) => {
+    if (e.target === dom.modalMap) {
+      hideMapModal();
+    }
+  });
+
+  dom.levelMapGrid.addEventListener('click', (e) => {
+    const tile = e.target.closest('.map-tile');
+    if (!tile || tile.disabled) return;
+    const id = Number(tile.dataset.levelId);
+    if (!LEVELS_BY_ID.has(id)) return;
+    sfx.tap();
+    haptic.impact('light');
+    startLevel(id);
   });
 
   dom.btnSound.addEventListener('click', () => {
@@ -435,15 +597,18 @@ function bindEvents() {
     if (!activeLevel) return;
     sfx.tap();
     haptic.impact('medium');
-    const currentIdx = LEVELS.indexOf(activeLevel);
-    startLevel(currentIdx >= 0 ? currentIdx : 0);
+    startLevel(activeLevel.id);
   });
 
   dom.btnNextLevel.addEventListener('click', () => {
     sfx.tap();
     haptic.impact('light');
     hideWinModal();
-    startLevel(state.currentLevelIndex);
+    if (state.finishedFinale) {
+      openFinale();
+    } else {
+      startLevel(state.currentLevelId);
+    }
   });
 }
 
